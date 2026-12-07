@@ -67,13 +67,17 @@ else
   write_config
 fi
 install -m 0755 "$REPO/mac-backup.sh" "$BASE/mac-backup.sh.new" && mv "$BASE/mac-backup.sh.new" "$BASE/mac-backup.sh"
-install -m 0644 "$REPO/RESTORE.md" "$BASE/RESTORE.md"
-if [ -f "$BASE/filters.txt" ] && ! cmp -s "$REPO/filters.txt" "$BASE/filters.txt"; then
-  install -m 0644 "$REPO/filters.txt" "$BASE/filters.txt.default"
-  echo "  Kept your filters.txt (the current defaults are in filters.txt.default)."
-else
-  install -m 0644 "$REPO/filters.txt" "$BASE/filters.txt"
-fi
+# filters.txt and RESTORE.md are yours to edit. An edited copy is kept, and the
+# current defaults go next to it as *.default (also used to spot edits later).
+for f in filters.txt RESTORE.md; do
+  ref="$BASE/$f.default"; [ -f "$ref" ] || ref="$REPO/$f"
+  if [ -f "$BASE/$f" ] && ! cmp -s "$BASE/$f" "$ref"; then
+    echo "  Kept your $f (the current defaults are in $f.default)."
+  else
+    install -m 0644 "$REPO/$f" "$BASE/$f"
+  fi
+  install -m 0644 "$REPO/$f" "$BASE/$f.default"
+done
 cp "$REPO/src/ProgressApp.swift" "$REPO/src/build-progress-app.sh" "$REPO/launchd/$LABEL.plist" "$BASE/src/"
 echo "  OK"
 

@@ -95,7 +95,7 @@ want:
 | Status | `~/.mac-backup/mac-backup.sh --status` |
 | Preview what would change | `~/.mac-backup/mac-backup.sh --dry-run`, then read the log in `~/Library/Logs/mac-backup/` |
 | Check the setup | `~/.mac-backup/mac-backup.sh --check` |
-| Skip a folder | Put an empty `.nobackup` file in it, or add a rule to `~/.mac-backup/filters.txt` |
+| Skip a folder | Put an empty `.nobackup` file in it, or add a rule to `~/.mac-backup/filters.txt` (updates keep your edited copy and put the new defaults in `filters.txt.default`) |
 
 ### The monthly sign-in
 
