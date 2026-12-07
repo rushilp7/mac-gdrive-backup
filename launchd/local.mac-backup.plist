@@ -5,8 +5,9 @@
     <key>Label</key>
     <string>local.mac-backup</string>
 
-    <!-- Checks once a day at 8 PM (and at login) whether a backup is due; the
-         script decides. If the Mac is asleep at 8 PM, the check runs on wake. -->
+    <!-- Checks once a day (and at login) whether a backup is due; the script
+         decides. If the Mac is asleep at that time, the check runs on wake.
+         mac-backup.sh --apply-schedule sets the time from CHECK_HOUR/CHECK_MINUTE. -->
     <key>ProgramArguments</key>
     <array>
         <string>__HOME__/.mac-backup/bin/mac-backup</string>

@@ -4,7 +4,7 @@ set -uo pipefail
 
 LABEL="local.mac-backup"
 BASE="$HOME/.mac-backup"
-remote="$(sed -n 's/^RCLONE_REMOTE="\{0,1\}\([^" ]*\).*/\1/p' "$BASE/mac-backup.sh" 2>/dev/null)"
+remote="$(sed -n 's/^RCLONE_REMOTE="\{0,1\}\([^" ]*\).*/\1/p' "$BASE/config" "$BASE/mac-backup.sh" 2>/dev/null | head -1)"
 
 ask() { local a; read -r -p "$1 [y/N] " a; [[ "$a" =~ ^[Yy] ]]; }
 

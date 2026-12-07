@@ -28,11 +28,22 @@ scheduler, with a small native progress window.
 
   [`RESTORE.md`](RESTORE.md) (also uploaded as `MacBackup/HOW TO RESTORE.md`)
   explains each one.
-- **Runs on its own.** It checks daily at 8 PM and at login, and backs up once 30
-  days have passed. If the Mac is asleep at 8 PM, the check runs when it wakes.
-  Set `PAUSE_ON_BATTERY=1` to only back up on the charger.
+- **Runs on its own.** It checks daily (8 PM by default) and at login, and backs
+  up once 30 days have passed. If the Mac is asleep at check time, the check runs
+  when it wakes.
 - **Shows progress in a native window** that opens without taking keyboard focus.
   It has a **Pause/Resume** button, and a forgotten pause resumes itself after 24 hours.
+  When no backup is running, it has a **Back up now** button.
+- **Has a Settings window** (the gear button): how often to back up, the daily
+  check time, an upload speed limit, how many files upload at once, lid-closed
+  mode, "only on the charger", and when a paused backup resumes. Settings are
+  plain `KEY="value"` lines in `~/.mac-backup/config`.
+- **Makes the first backup several times faster.** Google Drive makes each
+  upload process create folders one at a time, so a home folder with many small
+  folders (Messages keeps every attachment in its own folder) can crawl along at
+  under one file per second. The first backup therefore splits your files into
+  8 groups of folders with similar amounts of work and uploads them in parallel,
+  then runs the normal sync to make the mirror exact.
 - **Optionally keeps going with the lid closed**, but only while uploading on the
   charger. Unplugging, pausing or finishing restores normal sleep within seconds.
 - **Gets Full Disk Access the narrow way:** you grant it to one tiny helper binary,
@@ -69,23 +80,22 @@ want:
    ```
    It walks you through signing in to Google (one browser tab), granting Full
    Disk Access to `~/.mac-backup/bin/mac-backup`, and the optional lid-closed mode.
-3. **Let it run.** The first backup starts right away. With lots of small files it
-   can take a day or more: Google Drive accepts only about 4–9 new files per
-   second, and it's slowest when there are many small folders, because each new
-   folder has to be created on Drive first. Plug in overnight and it keeps going
-   with the lid closed. Monthly runs after that take minutes.
+3. **Let it run.** The first backup starts right away. With a few hundred
+   thousand files it takes several hours, because Google Drive accepts only a
+   handful of new files per second. Plug in overnight and it keeps going with
+   the lid closed. Monthly runs after that take minutes.
 
 ## Everyday use
 
 | | |
 |---|---|
 | Watch progress | Open **Mac Backup Progress** (Spotlight). It also opens by itself when a backup starts. |
+| Change settings | The gear button in that window, or edit `~/.mac-backup/config` |
+| Back up now | **Back up now** in that window, or `~/.mac-backup/mac-backup.sh --now` |
 | Status | `~/.mac-backup/mac-backup.sh --status` |
-| Back up now | `~/.mac-backup/mac-backup.sh --now` |
 | Preview what would change | `~/.mac-backup/mac-backup.sh --dry-run`, then read the log in `~/Library/Logs/mac-backup/` |
 | Check the setup | `~/.mac-backup/mac-backup.sh --check` |
 | Skip a folder | Put an empty `.nobackup` file in it, or add a rule to `~/.mac-backup/filters.txt` |
-| Change schedule, bandwidth or parallel uploads | Edit the settings at the top of `~/.mac-backup/mac-backup.sh` (`INTERVAL_DAYS`, `BWLIMIT`, `TRANSFERS`) |
 
 ### The monthly sign-in
 
@@ -98,12 +108,16 @@ To skip this, publish the app instead (see the setup doc).
 ## How it works
 
 ```
-launchd (daily 8 PM + login)
+launchd (daily check + login)
   └─ ~/.mac-backup/bin/mac-backup      tiny C launcher; holds Full Disk Access
-       └─ mac-backup.sh                due? online? signed in? → write restore lists
+       └─ mac-backup.sh                reads ~/.mac-backup/config; due? online? signed in?
+            ├─ write restore lists
+            ├─ first backup only: 8 parallel `rclone copy` groups (shared parent folders
+            │  are created first, one at a time, so no folder is ever created twice)
             ├─ rclone sync ~ → <remote>:MacBackup   (--rc on 127.0.0.1, random password)
             ├─ watch_power loop        Pause/Resume, caffeinate, lid-closed awake on AC only
-            └─ open -g "Mac Backup Progress.app"    SwiftUI panel polling rclone's stats
+            └─ open -g "Mac Backup Progress.app"    SwiftUI panel polling rclone's stats;
+                                                    its Settings window edits the config
 ```
 
 Everything lives in `~/.mac-backup/`, logs in `~/Library/Logs/mac-backup/`, and the
@@ -134,9 +148,11 @@ schedule in `~/Library/LaunchAgents/local.mac-backup.plist`.
 - There's no version history beyond Drive's 30-day trash.
 - Open databases (Messages, browsers) are copied as they are at that moment.
 - Data inside Docker volumes and VM disks isn't backed up.
-- Google Drive's per-file speed limit makes the first upload slow for big trees
-  of small files. More than about 32 parallel uploads makes Drive throttle and go
-  slower, which is why `TRANSFERS` defaults to 32.
+- Google Drive's per-file speed limit makes the first upload take hours for big
+  trees of small files. More than about 32 uploads at once makes Drive throttle
+  and go slower, which is why `TRANSFERS` defaults to 32. An upload speed limit
+  turns off the parallel first backup, because each parallel upload would get
+  the full limit.
 
 ## Restore
 

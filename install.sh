@@ -4,8 +4,9 @@
 #   ./install.sh [path/to/client_secret_XXXX.json]
 #
 # The JSON is the Google OAuth client you create by following
-# docs/google-cloud-setup.md. Safe to re-run: it keeps your settings, your
-# filters.txt, your Google sign-in and your Full Disk Access permission.
+# docs/google-cloud-setup.md. Safe to re-run: it keeps your settings
+# (~/.mac-backup/config), your filters.txt, your Google sign-in and your Full
+# Disk Access permission.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")" && pwd)"
@@ -18,8 +19,23 @@ UID_NUM="$(id -u)"
 step() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 ask()  { local a; read -r -p "$1 [y/N] " a; [[ "$a" =~ ^[Yy] ]]; }
 die()  { printf '\nError: %s\n' "$*" >&2; exit 1; }
-# Read KEY's value from a mac-backup.sh (quoted or not).
-setting() { sed -nE "s/^$1=\"([^\"]*)\".*/\1/p; s/^$1=([^\" #][^ #]*).*/\1/p" "$2" | head -1; }
+# Read KEY's value from a config file or mac-backup.sh (quoted or not).
+setting() { sed -nE "s/^$1=\"([^\"]*)\".*/\1/p; s/^$1=([^\" #][^ #]*).*/\1/p" "$2" 2>/dev/null | head -1; }
+SETTINGS="RCLONE_REMOTE DRIVE_FOLDER INTERVAL_DAYS CHECK_HOUR CHECK_MINUTE BWLIMIT TRANSFERS FIRST_BACKUP_STREAMS SHOW_PROGRESS_WINDOW KEEP_AWAKE_LID_CLOSED PAUSE_ON_BATTERY PAUSE_MAX_HOURS"
+# Writes ~/.mac-backup/config with every setting. Values come from $1 (settings
+# edited into an older mac-backup.sh) when present, otherwise the defaults.
+write_config() {
+  local k v
+  {
+    echo "# Mac Backup settings. Change them in the Settings window (gear button in"
+    echo "# \"Mac Backup Progress\") or here; the top of mac-backup.sh explains each one."
+    for k in $SETTINGS; do
+      v=""; [ -n "${1:-}" ] && v="$(setting "$k" "$1")"
+      [ -z "$v" ] && v="$(setting "$k" "$REPO/mac-backup.sh")"
+      printf '%s="%s"\n' "$k" "$v"
+    done
+  } > "$BASE/config"
+}
 
 [ "$(uname)" = Darwin ] || die "This only works on macOS."
 if p=$(cat "$BASE/state/lock/pid" 2>/dev/null) && kill -0 "$p" 2>/dev/null; then
@@ -42,17 +58,15 @@ echo "  OK"
 # --------------------------------------------------------------------------
 step "2/7  Installing files to $BASE"
 mkdir -p "$BASE/bin" "$BASE/src" "$BASE/state" "$APPS" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs/mac-backup"
-if [ -f "$BASE/mac-backup.sh" ]; then
-  # Carry your settings over to the new version of the script.
-  new="$(mktemp)"; cp "$REPO/mac-backup.sh" "$new"
-  for key in RCLONE_REMOTE DRIVE_FOLDER INTERVAL_DAYS BWLIMIT SHOW_PROGRESS_WINDOW KEEP_AWAKE_LID_CLOSED PAUSE_ON_BATTERY PAUSE_MAX_HOURS TRANSFERS; do
-    val="$(setting "$key" "$BASE/mac-backup.sh")"
-    [ -n "$val" ] && sed -i '' -E "s~^$key=(\"[^\"]*\"|[^ #]*)~$key=\"$val\"~" "$new"
-  done
-  install -m 0755 "$new" "$BASE/mac-backup.sh"; rm -f "$new"
+if [ -f "$BASE/config" ]; then
+  echo "  Kept your settings (~/.mac-backup/config)."
+elif [ -f "$BASE/mac-backup.sh" ]; then
+  write_config "$BASE/mac-backup.sh"   # older versions kept settings inside the script
+  echo "  Moved your settings into ~/.mac-backup/config."
 else
-  install -m 0755 "$REPO/mac-backup.sh" "$BASE/mac-backup.sh"
+  write_config
 fi
+install -m 0755 "$REPO/mac-backup.sh" "$BASE/mac-backup.sh.new" && mv "$BASE/mac-backup.sh.new" "$BASE/mac-backup.sh"
 install -m 0644 "$REPO/RESTORE.md" "$BASE/RESTORE.md"
 if [ -f "$BASE/filters.txt" ] && ! cmp -s "$REPO/filters.txt" "$BASE/filters.txt"; then
   install -m 0644 "$REPO/filters.txt" "$BASE/filters.txt.default"
@@ -60,7 +74,7 @@ if [ -f "$BASE/filters.txt" ] && ! cmp -s "$REPO/filters.txt" "$BASE/filters.txt
 else
   install -m 0644 "$REPO/filters.txt" "$BASE/filters.txt"
 fi
-cp "$REPO/src/ProgressApp.swift" "$REPO/src/build-progress-app.sh" "$BASE/src/"
+cp "$REPO/src/ProgressApp.swift" "$REPO/src/build-progress-app.sh" "$REPO/launchd/$LABEL.plist" "$BASE/src/"
 echo "  OK"
 
 # --------------------------------------------------------------------------
@@ -83,7 +97,7 @@ echo "  Built ~/Applications/Mac Backup Sign-In.app"
 
 # --------------------------------------------------------------------------
 step "4/7  Connecting to Google Drive"
-REMOTE_NAME="$(setting RCLONE_REMOTE "$BASE/mac-backup.sh")"; REMOTE_NAME="${REMOTE_NAME:-macbackup}"
+REMOTE_NAME="$(setting RCLONE_REMOTE "$BASE/config")"; REMOTE_NAME="${REMOTE_NAME:-macbackup}"
 if rclone listremotes 2>/dev/null | grep -qx "$REMOTE_NAME:"; then
   echo "  rclone remote '$REMOTE_NAME' already exists, keeping it."
 else
@@ -167,10 +181,8 @@ fi
 
 # --------------------------------------------------------------------------
 step "7/7  Turning on the schedule"
-sed "s|__HOME__|$HOME|g" "$REPO/launchd/$LABEL.plist" > "$PLIST"
-launchctl bootout "gui/$UID_NUM/$LABEL" 2>/dev/null || true
-launchctl bootstrap "gui/$UID_NUM" "$PLIST"
-echo "  Checks daily at 8 PM and at login; backs up every 30 days."
+bash "$BASE/mac-backup.sh" --apply-schedule | sed 's/^/  /'
+echo "  Checks at that time daily and at login; backs up every $(setting INTERVAL_DAYS "$BASE/config") days."
 
 cat <<EOF
 
@@ -178,7 +190,7 @@ Done!
   • The first backup starts now. It can take a day or more if you have lots of
     small files (plug in and it keeps going with the lid closed); later monthly
     runs take minutes.
-  • Watch it:     open "$APPS/Mac Backup Progress.app"
+  • Watch it:     open "$APPS/Mac Backup Progress.app"  (gear button = Settings)
   • Preview it:   ~/.mac-backup/mac-backup.sh --dry-run   (log in ~/Library/Logs/mac-backup)
   • Status:       ~/.mac-backup/mac-backup.sh --status
   • Skip folders: edit ~/.mac-backup/filters.txt, or put an empty .nobackup file in a folder.
