@@ -1,0 +1,13 @@
+# Never commit secrets or personal data
+client_secret*.json
+google-oauth-client.json
+rclone.conf
+state/
+manifest/
+*.log
+
+# Build output
+bin/
+*.app/
+
+.DS_Store

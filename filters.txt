@@ -1,0 +1,124 @@
+# rclone filter rules for the monthly Mac -> Google Drive backup.
+# Paths are relative to your home folder. "- " = exclude. First match wins.
+# Everything not excluded here IS backed up.
+# Tip: put an empty file named .nobackup in any folder to skip that folder.
+# (Python virtualenvs — any folder containing pyvenv.cfg — are skipped too.)
+
+# ---- The backup's own bookkeeping ----
+- /.mac-backup/state/**
+- /HOW TO RESTORE.md
+
+# ---- Cloud-synced folders: never back these up (loops / mass downloads) ----
+- /Library/CloudStorage/**
+- /Library/Mobile Documents/**
+- /Library/Application Support/Google/DriveFS/**
+- /Library/Application Support/Box/**
+- /Google Drive
+- /Google Drive.rclonelink
+- /.Trash/**
+
+# ---- macOS system-generated data (rebuilt automatically, or tied to this Mac's hardware) ----
+- /Library/Caches/**
+- /Library/Logs/**
+- /Library/Metadata/**
+- /Library/Biome/**
+- /Library/IntelligencePlatform/**
+- /Library/DuetExpertCenter/**
+- /Library/Trial/**
+- /Library/Daemon Containers/**
+- /Library/HTTPStorages/**
+- /Library/Saved Application State/**
+- /Library/Containers/*/Data/Library/Caches/**
+- /Library/Containers/*/Data/tmp/**
+- /Library/Group Containers/*/Library/Caches/**
+- /Library/Keychains/*-*-*-*-*/**
+- /Library/IdentityServices/**
+- /Library/PersonalizationPortrait/**
+- /Library/Shortcuts/ToolKit/**
+- /Library/Application Support/com.apple.wallpaper/**
+- /Library/Containers/com.apple.wallpaper.agent/**
+
+# ---- Virtual machines (huge files that change constantly; back up separately if needed) ----
+- /Parallels/**
+- /Virtual Machines.localized/**
+- /Library/Containers/com.utmapp.UTM/Data/Documents/**
+- /Library/Containers/com.docker.docker/**
+
+# ---- Big regenerable app data ----
+- /Library/Developer/**
+- /Library/Application Support/Steam/steamapps/**
+- /Library/Application Support/Steam/Steam.AppBundle/**
+- /Library/Application Support/Google/GoogleUpdater/**
+- /Library/Application Support/Google/Chrome/OptGuideOnDeviceModel/**
+- /Library/Application Support/Google/Chrome/component_crx_cache/**
+- /Library/Application Support/Claude/vm_bundles/**
+- /Library/Application Support/Claude/claude-code-vm/**
+- /Library/Application Support/Code/CachedExtensionVSIXs/**
+- /Library/Application Support/Code/CachedData/**
+- /Library/Application Support/WebEx Folder/**
+- /Library/Messages/Caches/**
+
+# ---- Chromium / Electron app caches (Chrome, Slack, VS Code, Claude, ...) ----
+- /Library/Application Support/**/Cache/**
+- /Library/Application Support/**/Code Cache/**
+- /Library/Application Support/**/GPUCache/**
+- /Library/Application Support/**/DawnCache/**
+- /Library/Application Support/**/DawnGraphiteCache/**
+- /Library/Application Support/**/DawnWebGPUCache/**
+- /Library/Application Support/**/GrShaderCache/**
+- /Library/Application Support/**/ShaderCache/**
+- /Library/Application Support/**/Service Worker/CacheStorage/**
+- /Library/Application Support/**/Service Worker/ScriptCache/**
+- /Library/Application Support/**/Crashpad/**
+- /Library/Application Support/**/logs/**
+
+# ---- App data that is really a cache or re-downloads by itself ----
+- /Library/Application Support/Google/Chrome/*/File System/**
+- /Library/Application Support/Google/Chrome/*/Extensions/**
+- /Library/Application Support/Comet/*/File System/**
+- /Library/Application Support/Comet/*/Extensions/**
+- /Library/Application Support/**/Shared Dictionary/**
+- /Library/Application Support/*/User/workspaceStorage/*/Oracle.oracle-java/**
+- /Library/Application Support/*/User/workspaceStorage/*/redhat.java/**
+- /Library/Containers/com.microsoft.*/Data/Library/Application Support/Microsoft/FontPreviewCache/**
+- /Library/Containers/com.microsoft.*/Data/Library/Application Support/Microsoft/Temp/**
+- /Library/Containers/com.microsoft.teams2/Data/Library/Application Support/Microsoft/MSTeams/EBWebView/**
+- /Library/Group Containers/UBF8T346G9.Office/SolutionPackages/**
+- /Library/Group Containers/group.com.apple.chronod/**
+- /Library/Python/**
+- /Library/Application Support/FileProvider/**
+- /Library/Application Support/Google/Chrome/SODALanguagePacks/**
+- /Library/Application Support/Spotify/PersistentCache/**
+- /Library/Application Support/Steam/appcache/**
+- /Library/Application Support/*/cefcache/**
+- /Library/Application Support/zoom.us/data/Custom3DAvatarElement*/**
+- /Library/Application Support/zoom.us/data/ConfAvatar/**
+- /Library/Application Support/zoom.us/data/ZoomAppResource/**
+- /Library/Application Support/zoom.us/data/VideoFilter/**
+- /Library/Application Support/zoom.us/data/VirtualBkgnd_Default/**
+- /Library/Application Support/zoom.us/data/PSWallpaper/**
+- /Library/Application Support/zoom.us/data/UnifyWebView_Cache/**
+
+# ---- Developer caches & reinstallable tooling in your home folder ----
+- /.cache/**
+- /.npm/**
+- /.rustup/**
+- /.cargo/registry/**
+- /.cargo/git/**
+- /.m2/repository/**
+- /.gradle/caches/**
+- /.virtualenvs/**
+- /.vscode/extensions/**
+- /.cursor/extensions/**
+- /.antigravity/extensions/**
+- /.antigravity-ide/extensions/**
+
+# ---- Anywhere: dependency folders, build caches & junk files ----
+- node_modules/**
+- ModuleCache.noindex/**
+- DerivedData/**
+- .build/**
+- __pycache__/**
+- .venv/**
+- .DS_Store
+- *.pyc
