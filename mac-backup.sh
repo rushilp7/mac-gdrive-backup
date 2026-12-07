@@ -360,6 +360,7 @@ args=(sync "$HOME" "$REMOTE"
   --links                      # store symlinks as small .rclonelink files
   --one-file-system
   --local-no-check-updated     # don't fail on files that change mid-upload (databases, logs)
+  --no-update-dir-modtime      # setting folder dates costs one Drive call per folder
   --max-backlog 1000000        # let the queue grow so file totals/ETA are accurate
   --rc --rc-addr "127.0.0.1:$RC_PORT"
   --transfers "$TRANSFERS" --checkers "$TRANSFERS"

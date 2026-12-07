@@ -54,10 +54,11 @@ list, or was already in the cloud. Exact rules: `.mac-backup/filters.txt`.
 | **Chrome's on-device AI model & browser caches** | Re-downloads automatically. Chrome profiles *are* backed up, and Chrome Sync has your bookmarks and passwords. | n/a |
 | **Build output** (`DerivedData`, `.build`, `ModuleCache.noindex`, `__pycache__`) | Rebuilt on the next build. | n/a |
 | **pip `--user` packages** (`~/Library/Python`) | Each file starts with the reinstall command. | `python-user-packages-*.txt` |
-| **Browser extras** (Chrome extensions & per-site file storage, Live Caption language packs, shared dictionaries) | Extensions reinstall through Chrome Sync. The rest re-downloads by itself. Your profiles, history, cookies and site data *are* backed up. | n/a |
+| **Browser extras** (Chrome extensions & per-site file storage, Live Caption language packs, Safe Browsing lists, shared dictionaries) | Extensions reinstall through Chrome Sync. The rest re-downloads by itself. Your profiles, history, cookies and site data *are* backed up. | n/a |
 | **Re-downloadable app data** (Office font previews & add-in packages, Teams web view, Zoom avatars/filters/backgrounds, Spotify offline cache, Steam app cache, Java language-server workspace data, widget cache) | Comes back on its own when the app runs. Re-download Spotify offline playlists in the app. | n/a |
 | **This Mac's device-only data** (`~/Library/Keychains/<ID>` local-items keychain, IdentityServices, PersonalizationPortrait, Shortcuts ToolKit) | Tied to this Mac's hardware, so it wouldn't work on another Mac. Passwords come back through iCloud Keychain. Your login keychain *is* backed up. | n/a |
 | **App caches, logs, crash reports** (all apps, incl. Slack, VS Code, Claude, Teams) | Rebuilt automatically when the app runs. | n/a |
+| **App sandbox shortcuts** (the symlinks inside `~/Library/Containers/*/Data` that point back to Desktop, Downloads, Music and so on) | macOS recreates them the first time each app opens. The app data in those containers *is* backed up. | n/a |
 | **macOS system data** (Caches, Logs, Spotlight index, Biome, Intelligence data, saved window state) | Rebuilt automatically by macOS. | n/a |
 | **Dynamic/aerial wallpapers** | System Settings → Wallpaper, click the wallpaper to download it again. | n/a |
 | **Messages preview caches & temp files** | Regenerated automatically. Your actual Messages history and attachments *are* backed up. | n/a |

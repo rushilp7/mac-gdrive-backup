@@ -87,7 +87,10 @@
 - /Library/Group Containers/group.com.apple.chronod/**
 - /Library/Python/**
 - /Library/Application Support/FileProvider/**
+- /Library/Containers/**.rclonelink
+- /Library/Group Containers/*/Caches/**
 - /Library/Application Support/Google/Chrome/SODALanguagePacks/**
+- /Library/Application Support/Google/Chrome/Safe Browsing/**
 - /Library/Application Support/Spotify/PersistentCache/**
 - /Library/Application Support/Steam/appcache/**
 - /Library/Application Support/*/cefcache/**
