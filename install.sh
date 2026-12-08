@@ -102,7 +102,7 @@ echo "  Built ~/Applications/Mac Backup Sign-In.app"
 # --------------------------------------------------------------------------
 step "4/7  Connecting to Google Drive"
 REMOTE_NAME="$(setting RCLONE_REMOTE "$BASE/config")"; REMOTE_NAME="${REMOTE_NAME:-macbackup}"
-if rclone listremotes 2>/dev/null | grep -qx "$REMOTE_NAME:"; then
+if grep -qx "$REMOTE_NAME:" <<<"$(rclone listremotes 2>/dev/null)"; then
   echo "  rclone remote '$REMOTE_NAME' already exists, keeping it."
 else
   JSON="${1:-}"

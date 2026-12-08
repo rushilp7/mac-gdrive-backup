@@ -20,7 +20,7 @@ rm -rf "$HOME/Applications/Mac Backup Progress.app" "$HOME/Applications/Mac Back
 echo "Removed the schedule and the two apps."
 
 if [ -f /etc/sudoers.d/mac-backup ]; then
-  pmset -g | grep -q "SleepDisabled[[:space:]]*1" && sudo -n /usr/bin/pmset -a disablesleep 0
+  grep -q "SleepDisabled[[:space:]]*1" <<<"$(pmset -g)" && sudo -n /usr/bin/pmset -a disablesleep 0
   echo "Removing the lid-closed permission (needs your admin password):"
   sudo rm -f /etc/sudoers.d/mac-backup && echo "Removed /etc/sudoers.d/mac-backup."
 fi

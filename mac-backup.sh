@@ -104,11 +104,11 @@ say()    { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 notify() { osascript -e "display notification \"$2\" with title \"Mac Backup\" subtitle \"$1\"" >/dev/null 2>&1 || true; }
 when()   { if [ "$1" -gt 0 ]; then date -r "$1" '+%a %b %-d %Y, %-I:%M %p'; else echo "never"; fi; }
 check_time() { date -j -f '%H:%M' "$CHECK_HOUR:$CHECK_MINUTE" '+%-I:%M %p' 2>/dev/null; }
-on_ac()  { pmset -g batt | grep -q "AC Power"; }
+on_ac()  { grep -q "AC Power" <<<"$(pmset -g batt)"; }
 running_pid() { local p; p=$(cat "$LOCK/pid" 2>/dev/null) && [ -n "$p" ] && kill -0 "$p" 2>/dev/null && echo "$p"; }
 latest_log()  { ls -1t "$LOGDIR"/backup-*.log 2>/dev/null | grep -v -- '-fast\.log$' | head -1; }
 
-has_remote() { [ -n "$RCLONE" ] && "$RCLONE" listremotes 2>/dev/null | grep -qx "$RCLONE_REMOTE:"; }
+has_remote() { [ -n "$RCLONE" ] && grep -qx "$RCLONE_REMOTE:" <<<"$("$RCLONE" listremotes 2>/dev/null)"; }
 online()     { curl -s --max-time 15 -o /dev/null https://www.googleapis.com/; }
 signed_in()  { "$RCLONE" about "$RCLONE_REMOTE:" >/dev/null 2>&1; }
 
@@ -116,7 +116,7 @@ signed_in()  { "$RCLONE" about "$RCLONE_REMOTE:" >/dev/null 2>&1; }
 # /etc/sudoers.d/mac-backup (only "disablesleep 1" and "disablesleep 0").
 lid_rule_ok()      { sudo -n -l /usr/bin/pmset -a disablesleep 0 >/dev/null 2>&1; }
 set_lid()          { sudo -n /usr/bin/pmset -a disablesleep "$1" >/dev/null 2>&1; }
-lid_awake_is_on()  { pmset -g 2>/dev/null | grep -q "SleepDisabled[[:space:]]*1"; }
+lid_awake_is_on()  { grep -q "SleepDisabled[[:space:]]*1" <<<"$(pmset -g 2>/dev/null)"; }
 
 # Runs in the background while rclone uploads (args: the rclone PIDs). It:
 #  - applies Pause/Resume (the progress window creates/removes $STATE/paused),
@@ -202,12 +202,24 @@ wait_rclones() {
   return $rc
 }
 
-# True if the log has errors and every one is a file that changed or vanished
-# while it was being uploaded (live databases, preferences being rewritten, ...).
+# Lines in the log so far; an rclone run's own lines start after this.
+log_lines() { if [ -f "$LOG" ]; then wc -l < "$LOG" | tr -d ' '; else echo 0; fi; }
+# Errors from the last attempt of the rclone run whose lines start at line $1.
+# (rclone retries the whole sync; earlier attempts' errors no longer matter.)
+last_attempt_errors() {
+  awk -v from="$1" 'NR < from || !/ ERROR : / { next }
+    /Attempt [0-9]+\/[0-9]+ failed with/ { last = cur; cur = ""; next }
+    { cur = cur $0 "\n" }
+    END { printf "%s%s", last, cur }' "$LOG"
+}
+# True if that attempt had errors and every one is a file that changed or
+# vanished while it was being uploaded (live databases, preferences, ...).
+# Network and Drive errors don't count: the backup is then retried tomorrow.
 only_changing_file_errors() {
   local errs
-  errs=$(grep " ERROR : " "$LOG") || return 1
-  ! grep -v -E "corrupted on transfer|source file is being updated|failed to open source object|no such file or directory|not deleting (files|directories) as there were IO errors|Attempt [0-9]+/[0-9]+ failed with" <<<"$errs" | grep -q .
+  errs=$(last_attempt_errors "$1")
+  [ -n "$errs" ] || return 1
+  [ -z "$(grep -v -E "corrupted on transfer|source file is being updated|failed to open source object|no such file or directory|error reading source directory: directory not found|not deleting (files|directories) as there were IO errors" <<<"$errs")" ]
 }
 # Without Full Disk Access these protected folders can't be listed, and the
 # backup would silently miss them. (Only folders that exist are tested.)
@@ -547,33 +559,38 @@ if [ "$last_ok" -eq 0 ] && [ -z "$dry" ] && [ "$FIRST_BACKUP_STREAMS" -gt 1 ] &&
 fi
 
 args=(sync "$HOME" "$REMOTE"
+  --filter "- /HOW TO RESTORE.md"   # uploaded separately below; the mirror mustn't delete it
   --filter-from "$BASE/filters.txt"
   "${SCAN_ARGS[@]}" "${UPLOAD_ARGS[@]}"
   --max-backlog 1000000        # let the queue grow so file totals/ETA are accurate
   --rc --rc-addr "127.0.0.1:$RC_PORT"
   --transfers "$TRANSFERS" --checkers "$TRANSFERS"
-                               # (No --fast-list: on Drive it lists everything before uploading anything.)
-  --retries 3 --retries-sleep 30s
+  --retries 1                  # Drive caps queries per minute per user, so every full pass
+                               # takes about an hour for ~200k files (--fast-list is slower
+                               # still). Retry by running again, not with whole-sync retries.
   --stats 15m
   --log-level INFO --log-file "$LOG")
 [ -n "$dry" ] && args+=("$dry")
 [ -n "$BWLIMIT" ] && args+=(--bwlimit "$BWLIMIT")
 
-rc=0
+rc=0; from=$(( $(log_lines) + 1 ))
 start_rclone "${args[@]}"
 wait_rclones || rc=$?
 
 # Files that change while they upload (open databases, preferences) make rclone
 # report errors, and after any error it won't mirror deletions. If those are
-# the only errors, run one quick follow-up pass that retries them and does
-# mirror deletions; whatever is still changing gets picked up next month.
+# the only errors, run one follow-up pass that retries them and does mirror
+# deletions; whatever is still changing gets picked up next month.
+# --ignore-errors treats a folder it can't read as empty, so it's only used
+# after the first pass showed every folder could be read. Deleted files go to
+# Drive's trash (kept 30 days), not straight to permanent deletion.
 warn=""
-if [ $rc -ne 0 ] && [ -z "$dry" ] && only_changing_file_errors; then
-  say "Only files that were changing during the backup failed; running a quick follow-up pass." >> "$LOG"
-  rc2=0
+if [ $rc -ne 0 ] && [ -z "$dry" ] && only_changing_file_errors "$from"; then
+  say "Only files that were changing during the backup failed; running a follow-up pass." >> "$LOG"
+  rc2=0; from=$(( $(log_lines) + 1 ))
   start_rclone "${args[@]}" --ignore-errors --retries 1
   wait_rclones || rc2=$?
-  if [ $rc2 -eq 0 ] || only_changing_file_errors; then
+  if [ $rc2 -eq 0 ] || only_changing_file_errors "$from"; then
     rc=0
     warn=" A few files that kept changing (e.g. open databases) will be picked up next time."
   fi
@@ -586,7 +603,8 @@ if [ -n "$dry" ]; then
 fi
 
 # Put the restore guide at the top of the backup folder so it's easy to find.
-"$RCLONE" copyto "$BASE/RESTORE.md" "$REMOTE/HOW TO RESTORE.md" --log-file "$LOG" --log-level NOTICE
+"$RCLONE" copyto "$BASE/RESTORE.md" "$REMOTE/HOW TO RESTORE.md" --log-file "$LOG" --log-level NOTICE ||
+  warn="$warn Couldn't update HOW TO RESTORE.md in Drive this time."
 
 echo "$now" > "$STATE/last-attempt"
 if [ $rc -eq 0 ]; then

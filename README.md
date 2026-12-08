@@ -83,7 +83,8 @@ want:
 3. **Let it run.** The first backup starts right away. With a few hundred
    thousand files it takes several hours, because Google Drive accepts only a
    handful of new files per second. Plug in overnight and it keeps going with
-   the lid closed. Monthly runs after that take minutes.
+   the lid closed. Monthly runs after that upload only what changed, but still
+   take one to two hours (see Limitations), almost all of it idle waiting.
 
 ## Everyday use
 
@@ -148,6 +149,13 @@ schedule in `~/Library/LaunchAgents/local.mac-backup.plist`.
 - There's no version history beyond Drive's 30-day trash.
 - Open databases (Messages, browsers) are copied as they are at that moment.
 - Data inside Docker volumes and VM disks isn't backed up.
+- Every run takes one to two hours, even when little changed. To mirror
+  deletions, rclone has to look at every folder on Drive, and Drive answers only
+  so many queries per minute per user: about an hour for ~200,000 files in
+  ~45,000 folders (`--fast-list` measured even slower). Usually there are two
+  passes: files that change during the first pass (open databases) stop rclone
+  from mirroring deletions, so a second pass retries them and does the deletions.
+  It uses very little CPU while waiting.
 - Google Drive's per-file speed limit makes the first upload take hours for big
   trees of small files. More than about 32 uploads at once makes Drive throttle
   and go slower, which is why `TRANSFERS` defaults to 32. An upload speed limit
