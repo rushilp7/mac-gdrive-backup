@@ -98,6 +98,10 @@ want:
 | Check the setup | `~/.mac-backup/mac-backup.sh --check` |
 | Skip a folder | Put an empty `.nobackup` file in it, or add a rule to `~/.mac-backup/filters.txt` (updates keep your edited copy and put the new defaults in `filters.txt.default`) |
 
+The gear button opens Settings:
+
+<p align="center"><img src="docs/settings-window.png" width="380" alt="Mac Backup Settings window"></p>
+
 ### The monthly sign-in
 
 The Google Cloud app you create stays in *Testing* mode, and Google expires a
